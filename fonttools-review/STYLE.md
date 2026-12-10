@@ -5,7 +5,7 @@ Read with [RULES.md](RULES.md) for every change to library code. The legend, tie
 ## S. Style
 
 ### S-1 black, at the pinned version · Blocking (CI)
-All Python is formatted with `black`, pinned in `dev-requirements.txt` ("Pin black as each version could change formatting"), with `target-version = ["py311"]` in `pyproject.toml`. The CI `lint` job runs `black --check --diff .` and fails the PR. This is the comment maintainers write most often ("black is angry", "Please fix lint issue"), and anthrotype often fixes it in a follow-up commit when he can't push to the contributor's branch. Run black with the pinned version only. Another version can reformat untouched lines, which is then churn (P-3). One black quirk is accepted, not fought: it lowercases `\uXXXX` escapes while keeping `0xFFFF` uppercase (#3881).
+All Python is formatted with `black`, pinned in `dev-requirements.txt` ("Pin black as each version could change formatting"), with `target-version = ["py311"]` in `pyproject.toml`. The CI `lint` job runs `black --check --diff .` and fails the PR. This is the comment maintainers write most often ("black is angry", "Please fix lint issue"), and anthrotype often fixes it in a follow-up commit when the contributor's branch doesn't accept pushes. Run black with the pinned version only. Another version can reformat untouched lines, which is then churn (P-3). One black quirk is accepted, not fought: it lowercases `\uXXXX` escapes while keeping `0xFFFF` uppercase (#3881).
 - Check: `black --check --diff <touched files>` (step 4 of SKILL.md)
 - Source: #3949, #3997, #4113, #4516, #3314, #3881, repo: dev-requirements.txt, repo: tox.ini
 

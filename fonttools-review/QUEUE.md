@@ -16,7 +16,7 @@ Leave out PRs opened by maintainers (`authorAssociation` OWNER, MEMBER or COLLAB
 
 ### 2. Group by what they fix
 
-For each PR, collect the issues it references: `closingIssuesReferences`, plus `#N` and `issues/N` in the title and body. Also note the main library file it touches (the largest `Lib/fontTools/` file in `files`). Group PRs that share an issue or the same main file and function. A group of more than one is a **competition**: several PRs for one bug. Check whether `main` already fixed it: `git log origin/main --oneline --since=<oldest PR date> -- <main file>` in a scratch clone, and the referenced issue's state (`gh issue view N --json state,closedByPullRequestsReferences`). A closed issue with an open PR usually means the PR is stale.
+For each PR, collect the issues it references: `closingIssuesReferences`, plus `#N` and `issues/N` in the title and body. Also note the main library file it touches (the largest `Lib/fontTools/` file in `files`). Group PRs that share an issue or the same main file and function. A group of more than one is a **competition**: several PRs for one bug. Check whether `main` already fixed it: `git log origin/main --oneline --since=<oldest PR date> -- <main file>` in a scratch clone, and the referenced issue's state (`gh api repos/fonttools/fonttools/issues/N --jq '.state, .closed_at'`; `gh issue view` fails on this repository). The issue's timeline (`issues/N/timeline`) shows what closed it. A closed issue with an open PR usually means the PR is stale.
 
 A series from one author that touches one issue in several separate PRs (one fix per PR) is not a competition. List it as a series.
 

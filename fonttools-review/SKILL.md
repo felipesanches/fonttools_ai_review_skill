@@ -27,7 +27,7 @@ These govern every step:
   - **Blocking**: would hold up or revert the change. Wrong output, a crash or silent data loss for input that can come from a font or a source file. An untrusted-input hole. A public API break. A failing CI job. An output-size or run-time regression over about 2× on realistic input. A duplicate of a better PR. Out of scope for the project.
   - **Tidy**: something a maintainer routinely asks for in review, or fixes themselves in a follow-up commit. Most test-quality and structure findings are here. Wrong results for input that no font or source file can produce (`1e300` coordinates, NaN passed straight to an API) are Tidy unless they crash the interpreter. So is a change that turns an existing crash into a wrong result, when a sibling already behaves that way and the input is rare. So is a regression for input that only the Python API can produce (an unnamed axis object, a hand-built table) and that no font or source file can, unless documentation promises it works.
   - **Nit**: optional polish. Report a few at most. Maintainers merge good-enough work and push small follow-ups themselves.
-- **Maintainer decisions are not findings.** Some questions aren't the reviewer's to settle: a change in `ttx` output or in compiled font bytes, a new public API or CLI option, a new dependency, a new table format, a policy choice (warn or fail, an exact or approximate answer), and any question the contributor asks the maintainers in the PR. List them under **Needs a maintainer decision**, with the evidence, and don't count them against the PR. The tie-breaker: a change that contradicts the documented behaviour of a format (`Doc/source`, the spec), or that breaks input that worked on the base, is Blocking (C-5, C-6), not a decision. When an old issue comment and the documentation disagree, report both, judge by the documentation, and list the conflict as a decision. A deliberate change from a wrong value to `None` or to an exception is a decision. A value that used to be right and now isn't is a break.
+- **Maintainer decisions are not findings.** Some questions aren't the reviewer's to settle: a change in `ttx` output or in compiled font bytes, a new public API or CLI option, a new dependency, a new table format, a policy choice (warn or fail, an exact or approximate answer), and any question the contributor asks the maintainers in the PR. List them under **Needs a maintainer decision**, with the evidence, and don't count them against the PR. The tie-breaker: a change that contradicts the documented behaviour of a format (`Doc/source`, the spec), or that breaks input that worked on the base and that a font or source file can produce, is Blocking (C-5, C-6), not a decision. When an old issue comment and the documentation disagree, report both, judge by the documentation, and list the conflict as a decision. A deliberate change from a wrong value to `None` or to an exception is a decision. A value that used to be right and now isn't is a break.
 
 ## Steps
 
@@ -45,14 +45,14 @@ The argument picks the mode:
 ```sh
 SCRATCH="${TMPDIR:-/tmp}/fonttools-review"; mkdir -p "$SCRATCH"
 [ -d "$SCRATCH/fonttools" ] || git clone https://github.com/fonttools/fonttools.git "$SCRATCH/fonttools"
-cd "$SCRATCH/fonttools" && git fetch origin main "pull/$N/head:refs/pr/$N"
+cd "$SCRATCH/fonttools" && git fetch origin main "+pull/$N/head:refs/pr/$N"   # + : the PR may have been force-pushed
 BASE=$(git merge-base origin/main "refs/pr/$N")
 git worktree add --detach "$SCRATCH/wt-$N-head" "refs/pr/$N"
 git worktree add --detach "$SCRATCH/wt-$N-base" "$BASE"
 git merge-tree --write-tree origin/main "refs/pr/$N" >/dev/null; echo "merge-tree exit $?"   # 0 clean, 1 conflicts
 ```
 
-A merge conflict with main is Tidy (P-7), unless main already fixed the bug, which makes the PR a duplicate (P-4). If another process holds a git lock, wait and retry.
+`git merge-tree --write-tree` needs git 2.38 or later. A merge conflict with main is Tidy (P-7), unless main already fixed the bug, which makes the PR a duplicate (P-4). If a worktree path is left over from an earlier run, remove it first (`git worktree remove --force <path>`). If another process holds a git lock, wait and retry.
 
 **GitHub data.** With an authenticated `gh`:
 - `gh pr view N -R fonttools/fonttools --json number,title,body,author,authorAssociation,headRefOid,commits,files,closingIssuesReferences,statusCheckRollup,comments,reviews`;
@@ -79,12 +79,11 @@ Before reading any code, search for other PRs that address the same issue or the
 
 - Search by **changed function name** and by **`"#<issue>"`**: `gh pr list -R fonttools/fonttools --state all --search '<function> in:title,body'`, or without `gh`, `https://api.github.com/search/issues?q=repo:fonttools/fonttools+is:pr+<terms>`. A bare issue number matches any text containing it. Ignore closed PRs older than the issue.
 - Main since the base: `git log --oneline "$BASE"..origin/main -S '<key identifier>' -- <touched files>`. Did main already change this code?
-- A related open PR that touches the same lines: fetch it through git (`pull/M/head:refs/pr/M`), then run `git merge-tree --write-tree refs/pr/N refs/pr/M`. A textual conflict is worth one line, and costs no API requests.
-
+- A related open PR that touches the same lines: fetch it through git (`+pull/M/head:refs/pr/M`), then run `git merge-tree --write-tree refs/pr/N refs/pr/M`. A textual conflict is worth one line, and costs no API requests.
 - The author's own adjacent PRs and issues (`--search 'author:<login>'`, around the PR's date). A sibling PR often names the issue that this one doesn't.
 - Related earlier work that isn't a competitor, such as the PR that added the feature being fixed. Check whether it contradicts claims in the description ("nothing can produce X today").
 
-**When a competitor addresses the same bug, review it too**, with the same steps and its own worktrees. Run its fails-without-fix check on its own base, and its tests merged into current main (`git merge-tree` and then `git checkout <tree> -- <paths>` in a worktree of main). Compare the PRs on correctness, root cause, tests and siblings. Being first isn't a merit. If main or a merged PR already fixes the bug, the review is short: say so and stop after step 8.
+**When a competitor addresses the same bug, review it too**, with the same steps and its own worktrees. Run its fails-without-fix check on its own base, and its tests merged into current main (`git merge-tree` and then `git checkout <tree> -- <paths>` in a worktree of main). Compare the PRs on correctness, root cause, tests and siblings. Being first isn't a merit. If main or a merged PR already fixes the bug, the review is short: say so, skip to step 8, and report.
 
 Done when competitors are listed with one line each, or "none found".
 

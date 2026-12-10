@@ -31,6 +31,9 @@ for n in prs:
     for page in gh(f"repos/fonttools/fonttools/pulls/{n}/reviews?per_page=100"):
         times += [r["submitted_at"] for r in page if r["author_association"] in M and r.get("submitted_at")]
     cutoff = min(times) if times else (pr["merged_at"] or pr["closed_at"])
+    if not cutoff:
+        print(json.dumps(dict(pr=int(n), error="open and no maintainer feedback yet: nothing to score against")), file=sys.stderr)
+        continue
     commits = [c for page in gh(f"repos/fonttools/fonttools/pulls/{n}/commits?per_page=100") for c in page]
     author = pr["user"]["login"]
     # Stop at the first commit not by the PR author (maintainers push follow-ups to the
@@ -56,7 +59,7 @@ for n in prs:
         git("fetch", "-q", "origin", head)
     elif forced:
         print(json.dumps(dict(pr=int(n), warning="force-pushed after cutoff; head may be post-review")), file=sys.stderr)
-    git("fetch", "-q", "origin", f"pull/{n}/head:refs/pr/{n}")
+    git("fetch", "-q", "origin", f"+pull/{n}/head:refs/pr/{n}")
     # The PR's own base: the parent of its first commit. (rev-list --before on main
     # returns the PR's own commit when the PR was rebase-merged.)
     main = commits[0]["parents"][0]["sha"]

@@ -11,7 +11,10 @@ Usage: redact_skill.py <skill-dir> <out-dir> <N> [<N> ...]
 import os, re, shutil, sys
 src, out, nums = sys.argv[1], sys.argv[2], sys.argv[3:]
 assert os.path.abspath(out) != os.path.abspath(src)
+assert all(n.isdigit() for n in nums), nums
 if os.path.isdir(out):
+    # only ever replace an earlier copy of the skill
+    assert os.path.isfile(os.path.join(out, "SKILL.md")), f"{out} exists and is not a skill copy"
     shutil.rmtree(out)
 shutil.copytree(src, out)
 pat = re.compile(r"#(?:%s)\b" % "|".join(nums))
