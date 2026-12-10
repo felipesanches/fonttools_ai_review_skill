@@ -9,8 +9,9 @@ fontTools tests run under `pytest` (`Tests/` and the doctests in `Lib/fontTools`
 ### T-1 A fix comes with a test that fails without it · Tidy
 A bug fix adds a regression test that fails on the base and passes with the change. Step 4 of SKILL.md checks this mechanically. Maintainers ask for this every time ("Plus a regression test for this case, thank you!", #4267; "Might warrant a test, if possible, since this was not caught earlier", #3518), and add one themselves when it's missing (#4096, #4147). A test that passes on the base proves nothing about the fix. Say so, and say what input would make it fail. Branches the change adds are covered too ("ideally we'd have specific tests to cover each of these if conditions", #3301). Codecov's patch report on the PR shows uncovered lines (#3395, #3518). This becomes Blocking when the PR's correctness claim can't be checked any other way.
 - Check: the fails-without-the-fix run in step 4 of SKILL.md
+A change of default behaviour (a default feature list, option or output format) needs a test of the new default just as a fix does. When Cosimo made the subsetter keep `vhal`/`halt`/`chws`/`vchw` by default (5d6e1c750), a test with a NotoSansCJKjp subset followed half an hour later (7ca97d6d7).
 - Not when: a pure refactor with byte-identical output (say how it was checked); documentation; CI or packaging changes.
-- Source: #4267, #3518, #4096, #4147, #3301, #3395
+- Source: #4267, #3518, #4096, #4147, #3301, #3395, 5d6e1c750, 7ca97d6d7
 
 ### T-2 Tests assert the behaviour · Tidy
 Each assertion can fail if the behaviour breaks. Things that don't count:

@@ -25,9 +25,9 @@ These govern every step:
   - a missing NEWS.rst entry (P-9).
 - **Tiers**, from the maintainer's view:
   - **Blocking**: would hold up or revert the change. Wrong output, a crash or silent data loss for input that can come from a font or a source file. An untrusted-input hole. A public API break. A failing CI job. An output-size or run-time regression over about 2× on realistic input. A duplicate of a better PR. Out of scope for the project.
-  - **Tidy**: something a maintainer routinely asks for in review, or fixes themselves in a follow-up commit. Most test-quality and structure findings are here. Wrong results for input that no font or source file can produce (`1e300` coordinates, NaN passed straight to an API) are Tidy unless they crash the interpreter. So is a change that turns an existing crash into a wrong result, when a sibling already behaves that way and the input is rare.
+  - **Tidy**: something a maintainer routinely asks for in review, or fixes themselves in a follow-up commit. Most test-quality and structure findings are here. Wrong results for input that no font or source file can produce (`1e300` coordinates, NaN passed straight to an API) are Tidy unless they crash the interpreter. So is a change that turns an existing crash into a wrong result, when a sibling already behaves that way and the input is rare. So is a regression for input that only the Python API can produce (an unnamed axis object, a hand-built table) and that no font or source file can, unless documentation promises it works.
   - **Nit**: optional polish. Report a few at most. Maintainers merge good-enough work and push small follow-ups themselves.
-- **Maintainer decisions are not findings.** Some questions aren't the reviewer's to settle: a change in `ttx` output or in compiled font bytes, a new public API or CLI option, a new dependency, a new table format, a policy choice (warn or fail, an exact or approximate answer), and any question the contributor asks the maintainers in the PR. List them under **Needs a maintainer decision**, with the evidence, and don't count them against the PR. The tie-breaker: a change that contradicts the documented behaviour of a format (`Doc/source`, the spec), or that breaks input that worked on the base, is Blocking (C-5, C-6), not a decision. When an old issue comment and the documentation disagree, report both, judge by the documentation, and list the conflict as a decision.
+- **Maintainer decisions are not findings.** Some questions aren't the reviewer's to settle: a change in `ttx` output or in compiled font bytes, a new public API or CLI option, a new dependency, a new table format, a policy choice (warn or fail, an exact or approximate answer), and any question the contributor asks the maintainers in the PR. List them under **Needs a maintainer decision**, with the evidence, and don't count them against the PR. The tie-breaker: a change that contradicts the documented behaviour of a format (`Doc/source`, the spec), or that breaks input that worked on the base, is Blocking (C-5, C-6), not a decision. When an old issue comment and the documentation disagree, report both, judge by the documentation, and list the conflict as a decision. A deliberate change from a wrong value to `None` or to an exception is a decision. A value that used to be right and now isn't is a break.
 
 ## Steps
 
@@ -69,7 +69,7 @@ Without authentication, the core API allows 60 requests an hour, shared by every
 | `issues/<issue>` and `issues/<issue>/comments`                   | the linked issue and its discussion                     |
 | `commits/<headSHA>/check-runs`                                   | CI results                                              |
 
-**Linked issue.** Look in the PR body for `#N` references, and also use `closingIssuesReferences`. A maintainer often says in the issue how the bug should be fixed, or that it shouldn't be. Collect the **requests already made** on the PR too: anything a maintainer has asked for is tagged "(already requested by @name)" in the report, so the review doesn't repeat it as news.
+**Linked issue.** Look in the PR body for `#N` references, and also use `closingIssuesReferences`. A reference can point to another repository (`harfbuzz/harfbuzz#6007`, a link to googlefonts or unified-font-object). Read it there, and write references as `owner/repo#N` in the report. A maintainer often says in the issue how the bug should be fixed, or that it shouldn't be. Collect the **requests already made** on the PR too: anything a maintainer has asked for is tagged "(already requested by @name)" in the report, so the review doesn't repeat it as news.
 
 Done when you hold the diff, the file list, the commit messages, the PR title and body, the PR's own comments, the linked issue with its discussion, and the base and head worktrees.
 
@@ -80,6 +80,9 @@ Before reading any code, search for other PRs that address the same issue or the
 - Search by **changed function name** and by **`"#<issue>"`**: `gh pr list -R fonttools/fonttools --state all --search '<function> in:title,body'`, or without `gh`, `https://api.github.com/search/issues?q=repo:fonttools/fonttools+is:pr+<terms>`. A bare issue number matches any text containing it. Ignore closed PRs older than the issue.
 - Main since the base: `git log --oneline "$BASE"..origin/main -S '<key identifier>' -- <touched files>`. Did main already change this code?
 - A related open PR that touches the same lines: fetch it through git (`pull/M/head:refs/pr/M`), then run `git merge-tree --write-tree refs/pr/N refs/pr/M`. A textual conflict is worth one line, and costs no API requests.
+
+- The author's own adjacent PRs and issues (`--search 'author:<login>'`, around the PR's date). A sibling PR often names the issue that this one doesn't.
+- Related earlier work that isn't a competitor, such as the PR that added the feature being fixed. Check whether it contradicts claims in the description ("nothing can produce X today").
 
 **When a competitor addresses the same bug, review it too**, with the same steps and its own worktrees. Run its fails-without-fix check on its own base, and its tests merged into current main (`git merge-tree` and then `git checkout <tree> -- <paths>` in a worktree of main). Compare the PRs on correctness, root cause, tests and siblings. Being first isn't a merit. If main or a merged PR already fixes the bug, the review is short: say so and stop after step 8.
 
@@ -117,8 +120,9 @@ Run what the environment allows. In the report, mark a check with nothing to che
   git -C "$SCRATCH/wt-$N-base" checkout HEAD -- <the same paths>    # restore modified files
   git -C "$SCRATCH/wt-$N-base" status --porcelain                    # then delete files the PR added, by literal path, until this is empty
   ```
-  A bug fix needs at least one test that fails on the base **for a behavioural reason**. A test that fails on the base only because it imports a name the PR adds (an exception class, a helper) proves nothing yet. Stub the missing name in the base worktree (an alias to the nearest existing class), rerun, and record the behavioural result. When the touched module is compiled (see Cython below) and the bug concerns compiled behaviour, repeat this check on a compiled build. Record which tests fail on the base and which pass. A test that passes on both doesn't prove the fix (T-1).
-- **Wider tests**: run the test packages of the **callers** found in step 3, and the whole package when the change touches shared machinery (`otBase`, `otConverters`, `otData`, `ttFont`, `sstruct`, `psCharStrings`, `cffLib`, `subset`, `varLib.models`, `feaLib.builder`). Run all of `Tests/` when there's time; it takes a few minutes. Compare any failures with the base.
+  A bug fix needs at least one test that fails on the base **for a behavioural reason**. A test that fails on the base only because it imports a name the PR adds (an exception class, a helper) proves nothing yet. Stub the missing name in the base worktree, rerun, and record the behavioural result. An exception class gets an alias to the nearest existing class. A method or attribute is monkeypatched onto the base class from a small runner script, and a test's own `monkeypatch.setattr` on it needs `raising=False`. When the new name *is* the fix (a new `split…` function, a dispatch entry), stubbing it makes no sense. Show the base's behaviour with an end-to-end run instead, and rely on the mutation check below. When the touched module is compiled (see Cython below) and the bug concerns compiled behaviour, repeat this check on a compiled build. Record which tests fail on the base and which pass. A test that passes on both doesn't prove the fix (T-1).
+- **Mutation check**: in the head worktree, delete or neutralise each non-trivial statement the PR adds, one at a time. That includes the wiring line that makes the fix reachable (a dispatch-table entry, a registration, a call site). Rerun the PR's tests after each change. If they still pass, that statement is untested (T-1 or T-2). Restore with `git -C <wt> checkout -- <file>`.
+- **Wider tests**: run the test packages of the **callers** found in step 3, and the whole package when the change touches shared machinery (`otBase`, `otConverters`, `otData`, `ttFont`, `sstruct`, `psCharStrings`, `cffLib`, `subset`, `varLib.models`, `feaLib.builder`). Run all of `Tests/` when there's time. It takes about 4–7 minutes serially, or less with `pytest-xdist` (`-n auto`) if you install it into the venv. Compare any failures with the base.
 - **Optional-deps grep**: `grep -nE '^(import|from) (lxml|fs|brotli|brotlicffi|zopfli|unicodedata2|scipy|munkres|sympy|uharfbuzz|skia|pathops|freetype|matplotlib|reportlab|cairo|ufoLib2|ufo2ft|glyphsLib)' <touched Lib files>`. A top-level import of an extra in a module that core code imports is Blocking (C-9). CI runs the suite without extras (the `py-cov-noextra` step in each `test` job). To reproduce that locally, use a second venv with only `pytest`.
 - **Cython**: the compiled modules are listed as `Extension`s in `setup.py`: `cu2qu/cu2qu.py`, `qu2cu/qu2cu.py`, `misc/bezierTools.py`, `pens/momentsPen.py`, `varLib/iup.py`, `varLib/avar/_mapping.py`, `feaLib/lexer.py`. When the change touches one of them, check that its `@cython.locals` and `cython.declare` types still fit (an `int`-declared local can't hold `None`, a float or a large integer), and apply C-10. **Build and test compiled** whenever the issue or the PR's claim is about compiled behaviour (a segfault, a speed-up) or the change edits typed code:
   ```sh
@@ -170,7 +174,7 @@ A plausible fix that passes its own test is the normal case. The review earns it
   - empty input: no glyphs, no contours, an empty lookup, an empty `FeatureList`, a rule with no substitutions;
   - one element;
   - the format's limits: 65535 glyphs, `Offset16` overflow, the `F2Dot14` range, 255 FDs;
-  - the default location of a variable font and a non-default one, and sparse masters;
+  - the default location of a variable font, passed both implicitly (no location) and explicitly: `{"wght": 400}` normalises to an all-zero dict that is non-empty and therefore truthy, so `if location:` treats it as non-default. Also a non-default location, and sparse masters;
   - fonts with and without the optional table: `HVAR`, `GDEF`, `post` format 3, `STAT` without `fvar`.
 
   Note whether each input can come from a real font or source file. That sets the tier.
@@ -184,11 +188,13 @@ A plausible fix that passes its own test is the normal case. The review earns it
 
 How to run counterexamples:
 - Run them as small Python scripts against the head worktree, and against the base for comparison. Select the worktree with `PYTHONPATH`, never together with `python -I` or `-E`, which ignore it and silently load the venv's installed fontTools. Have every script print `fontTools.__file__` (and `COMPILED` for compiled modules) first.
-- Give each case a timeout (`signal.alarm`, or `timeout 60`).
+- Give each case a timeout (`signal.alarm`, or `timeout 60`). If the issue's own reproducer takes minutes, find a smaller input that reaches the same code path, and run the full one once at most.
 - Run each case in its own subprocess when compiled code can segfault.
 - Print with `flush=True`, and don't pipe output through filters that hide progress.
 - When something runs in the background, wait on a sentinel file it writes when done, not on `pgrep -f <pattern>` (which matches the waiting command itself and never ends).
 - When measuring speed, interleave base and head rounds, report the minimum, and note the machine load. Differences under about 20% are noise on a shared machine.
+
+For a change that only edits a default list or setting, check the opt-out (can a user get the old behaviour back?), the cost in output size, and what HarfBuzz (`hb-subset`) and other implementations do by default.
 
 A counterexample that shows Blocking behaviour (see Tiers) is a Blocking finding. In the Evidence line, say which sub-checks don't apply to this change and why (a validation-only change needs no round trip), and what you tried when nothing failed.
 
@@ -200,6 +206,8 @@ For each candidate, reopen the exact line and confirm all four:
 2. No **Not when** clause of the rule applies.
 3. For a naming or layout rule, the file doesn't already consistently do the same thing.
 4. For a Blocking finding, the failure is demonstrated: by a failing test, a counterexample script, a CI log, or a quote from the spec or documentation that the code contradicts.
+
+Every `suggestion` block, and every fix proposed for a Blocking finding, is applied in the head worktree first. Rerun the tests and the counterexamples, then revert. A suggestion that is never tried can be wrong in exactly the way the finding is about.
 
 A finding with no line (most submission rules) takes checks 2 and 4 only. Drop any candidate that fails checks 1–3. If a Blocking candidate fails check 4, demote it to Tidy if a maintainer would still ask for it, and drop it otherwise. A survivor that is only taste is a Nit or nothing.
 
@@ -263,7 +271,7 @@ Each finding has:
 - the offending code, quoted;
 - a concrete fix;
 - a counterexample, when one exists;
-- for a small fix, a GitHub ```` ```suggestion ```` block;
+- for a small fix to a line inside the diff, a GitHub ```` ```suggestion ```` block (GitHub can't apply one anywhere else; use a plain code block there);
 - "(already requested by @name)" when a maintainer asked for it first.
 
 Within each section, order findings by file, then by line. A rule hit many times in one file is one finding: give the first line, the count and the range. A long counterexample goes in a script file under the **Scripts** path, and the finding keeps a one-line result or a small table. Leave out sections with no findings. A review with no findings says so in one line. **Outside this change** lists a few pre-existing problems spotted in untouched code. They aren't findings and aren't counted.

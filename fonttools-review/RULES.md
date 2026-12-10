@@ -28,7 +28,7 @@ When the bug lives in one member of a family, check the others and fix them in t
 - compile versus decompile, `toXML` versus `fromXML`, `struct.pack` versus `struct.unpack` of the same field (#4151);
 - CFF versus CFF2 (`T2CharString` serves both, and the CFF2 spec requires ignoring unknown operators, #4410), `glyf` versus `CFF` outlines, `HVAR` versus `VVAR` (#3876);
 - `splitCubicAtT` versus `splitQuadraticAtT`/`splitCubic`/`splitQuadratic` (#4194), pen versus point-pen variants, `RoundingPen` versus `RoundingPointPen`;
-- library API versus CLI options;
+- library API versus CLI options, and the other CLI entry points that load and save fonts (`pyftsubset`, `fonttools ttLib`, `ttx`, `pyftmerge`), which often share an output-naming or flavor pattern;
 - version pins that change together (`requirements.txt` and the matching `setup.py` extras, #4365);
 - the HarfBuzz counterpart (`hb-subset` for subsetter behaviour) and the Rust counterparts (`fea-rs`/`fontc`, `norad` for designspace and UFO semantics). Mentioning these is a Nit (#4353, #4409, #4201).
 

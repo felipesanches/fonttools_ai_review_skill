@@ -25,7 +25,7 @@ The maintainers want legitimate PRs to stay open even when they can't review the
 - Source: #4133, #3954, #4277, #4359, #4355, #4361, #4330, #4435
 
 ### P-5 Issue references · Tidy
-`Fixes #N` and `Closes #N` in a commit message or PR body auto-close the issue on merge, so use them only when the PR fixes the whole issue. Otherwise write "Part of #N" or "Closes part of #N" ("May I suggest you remove that 'Fixes' verb from the commit message", #4108). A PR that needs no issue (a typo, a one-line fix) doesn't need one invented. A large feature or behaviour change is discussed in an issue or discussion first ("please open a discussion or issue where you can explain what the benefits are", #3868).
+`Fixes #N` and `Closes #N` in a commit message or PR body auto-close the issue on merge, so use them only when the PR fixes the whole issue. Check by running the issue's own reproducer on head. On a partial fix, the keyword is the finding. Whether the issue should stay open is a maintainer decision. Otherwise write "Part of #N" or "Closes part of #N" ("May I suggest you remove that 'Fixes' verb from the commit message", #4108). A PR that needs no issue (a typo, a one-line fix) doesn't need one invented. A large feature or behaviour change is discussed in an issue or discussion first ("please open a discussion or issue where you can explain what the benefits are", #3868).
 - Grep: `\b(Fix(es|ed)?|Close[sd]?|Resolve[sd]?) #\d+` in commits and body
 - Source: #4108, #3868
 
