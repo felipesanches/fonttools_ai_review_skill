@@ -49,3 +49,7 @@ fontTools has no written policy on AI-assisted contributions, and its maintainer
 NEWS.rst is written by the release manager at release time ("Update NEWS.rst [skip ci]" commits), from the merged PR titles. A PR doesn't need to touch it, and an entry that does land is edited then. That's why the title (P-1) matters. Version bumps (`bump2version`, `setup.cfg`, `Lib/fontTools/__init__.py`) are made only by the release manager.
 - Grep: changes to `NEWS.rst`, `version =` in `setup.cfg`, `__version__` in `Lib/fontTools/__init__.py`
 - Source: repo: `git log -- NEWS.rst`
+
+### P-10 Security problems go through SECURITY.md · Needs a maintainer decision
+A PR that fixes an exploitable bug reachable from untrusted input (a path traversal, an arbitrary file write, memory exhaustion from a small font) discloses it publicly. `SECURITY.md` asks for private reports, and maintainers have fixed such bugs through private security advisories (b443106d8, "Merge commit from fork"). Don't make this a finding against the contributor. List it under **Needs a maintainer decision**, so a maintainer can choose whether to handle it as an advisory. Never repeat exploit details in a public review comment.
+- Source: repo: SECURITY.md; b443106d8, bac92b6c6

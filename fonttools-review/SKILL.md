@@ -24,10 +24,10 @@ These govern every step:
   - type annotations or none (S-8);
   - a missing NEWS.rst entry (P-9).
 - **Tiers**, from the maintainer's view:
-  - **Blocking**: would hold up or revert the change. Wrong output, a crash or silent data loss for input that can come from a font or a source file. An untrusted-input hole. A public API break. A failing CI job. A duplicate of a better PR. Out of scope for the project.
-  - **Tidy**: something a maintainer routinely asks for in review, or fixes themselves in a follow-up commit. Most test-quality and structure findings are here. Wrong results for input that no font or source file can produce (`1e300` coordinates, NaN passed straight to an API) are Tidy unless they crash the interpreter.
+  - **Blocking**: would hold up or revert the change. Wrong output, a crash or silent data loss for input that can come from a font or a source file. An untrusted-input hole. A public API break. A failing CI job. An output-size or run-time regression over about 2× on realistic input. A duplicate of a better PR. Out of scope for the project.
+  - **Tidy**: something a maintainer routinely asks for in review, or fixes themselves in a follow-up commit. Most test-quality and structure findings are here. Wrong results for input that no font or source file can produce (`1e300` coordinates, NaN passed straight to an API) are Tidy unless they crash the interpreter. So is a change that turns an existing crash into a wrong result, when a sibling already behaves that way and the input is rare.
   - **Nit**: optional polish. Report a few at most. Maintainers merge good-enough work and push small follow-ups themselves.
-- **Maintainer decisions are not findings.** Some questions aren't the reviewer's to settle: a change in `ttx` output or in compiled font bytes, a new public API or CLI option, a new dependency, a new table format, a policy choice (warn or fail, an exact or approximate answer). List them under **Needs a maintainer decision**, with the evidence, and don't count them against the PR. The tie-breaker: a change that contradicts the documented behaviour of a format (`Doc/source`, the spec), or that breaks input that worked on the base, is Blocking (C-5, C-6), not a decision. When an old issue comment and the documentation disagree, report both, judge by the documentation, and list the conflict as a decision.
+- **Maintainer decisions are not findings.** Some questions aren't the reviewer's to settle: a change in `ttx` output or in compiled font bytes, a new public API or CLI option, a new dependency, a new table format, a policy choice (warn or fail, an exact or approximate answer), and any question the contributor asks the maintainers in the PR. List them under **Needs a maintainer decision**, with the evidence, and don't count them against the PR. The tie-breaker: a change that contradicts the documented behaviour of a format (`Doc/source`, the spec), or that breaks input that worked on the base, is Blocking (C-5, C-6), not a decision. When an old issue comment and the documentation disagree, report both, judge by the documentation, and list the conflict as a decision.
 
 ## Steps
 
@@ -57,7 +57,7 @@ A merge conflict with main is Tidy (P-7), unless main already fixed the bug, whi
 **GitHub data.** With an authenticated `gh`:
 - `gh pr view N -R fonttools/fonttools --json number,title,body,author,authorAssociation,headRefOid,commits,files,closingIssuesReferences,statusCheckRollup,comments,reviews`;
 - `gh api repos/fonttools/fonttools/pulls/N/comments` for the inline review comments;
-- `gh issue view <issue> -R fonttools/fonttools --comments` for each linked issue.
+- `gh api repos/fonttools/fonttools/issues/<issue>` and `gh api repos/fonttools/fonttools/issues/<issue>/comments` for each linked issue (`gh issue view` fails on this repository with a Projects-classic GraphQL error). A linked number can be a PR, not an issue.
 
 Without authentication, the core API allows 60 requests an hour, shared by everything on the machine. The search API is a separate 10 a minute. A review needs about six core requests. Get the code through git, not the API.
 
@@ -100,7 +100,7 @@ Done when every touched file has an area and a style line, and every caller and 
 
 **PR code is untrusted.** Running its tests executes it. Before running anything in PR mode, read the whole diff for code that runs at import or collection time outside the library: `conftest.py`, `setup.py`, `Tests/**/__init__.py`, `subprocess`, sockets or URLs, writes outside a temporary directory, encoded or obfuscated blobs. If the diff touches `setup.py`, `tox.ini`, `.github/` or a `conftest.py`, or anything looks off, ask the user before running it. Otherwise, run it only in the scratch worktrees.
 
-**Environment.** A virtualenv in `$SCRATCH/venv`, created once and reused, with `pytest`, the `black` version pinned in `dev-requirements.txt`, and `requirements.txt` (`uv venv` and `uv pip install`, or `python -m venv` and `pip`). fontTools is pure Python unless it is built with Cython, so tests run straight from a worktree:
+**Environment.** A virtualenv in `$SCRATCH/venv`, created once and reused, with `pytest` and `requirements.txt`, plus one small venv per black version, `$SCRATCH/venv-black-<version>`, holding the version that `dev-requirements.txt` pins **at the base** (older bases pin older versions, and the wrong one reports untouched lines) (`uv venv` and `uv pip install`, or `python -m venv` and `pip`). fontTools is pure Python unless it is built with Cython, so tests run straight from a worktree:
 
 ```sh
 cd "$SCRATCH/wt-$N-head" && PYTHONPATH=Lib "$SCRATCH/venv/bin/python" -m pytest -p no:randomly -q <paths>
@@ -108,7 +108,7 @@ cd "$SCRATCH/wt-$N-head" && PYTHONPATH=Lib "$SCRATCH/venv/bin/python" -m pytest 
 
 Run what the environment allows. In the report, mark a check with nothing to check `n/a`, and a check that couldn't run `skipped (<reason>)`.
 
-- **black**: run `"$SCRATCH/venv/bin/black" --check --diff <touched .py files>` in the head worktree, using only the pinned version, because black versions format differently. CI's `lint` job runs `black --check --diff .`. This is the review comment maintainers write most often.
+- **black**: run `"$SCRATCH/venv-black-<version>/bin/black" --check --diff <touched .py files>` in the head worktree, with the version pinned in the base's `dev-requirements.txt` (`grep '^black==' dev-requirements.txt`), because black versions format differently. If the head changes the pin, use the head's. CI's `lint` job runs `black --check --diff .`. This is the review comment maintainers write most often.
 - **Focused tests on head**: the test module of every touched library module (`Tests/<package>/<module>_test.py`, or `Tests/<package>/` when unsure), every touched test file, and **the touched `Lib/` files themselves**, which collect their doctests (`setup.cfg` passes `--doctest-modules`). Any failure is Blocking. Rerun on the base to tell a new failure from a pre-existing one, which goes under **Outside this change**.
 - **Fails without the fix**: copy the head's test files and test data into the base worktree, then run the new or changed tests there:
   ```sh
@@ -117,7 +117,7 @@ Run what the environment allows. In the report, mark a check with nothing to che
   git -C "$SCRATCH/wt-$N-base" checkout HEAD -- <the same paths>    # restore modified files
   git -C "$SCRATCH/wt-$N-base" status --porcelain                    # then delete files the PR added, by literal path, until this is empty
   ```
-  A bug fix needs at least one test that fails on the base. Record which tests fail on the base and which pass. A test that passes on both doesn't prove the fix (T-1).
+  A bug fix needs at least one test that fails on the base **for a behavioural reason**. A test that fails on the base only because it imports a name the PR adds (an exception class, a helper) proves nothing yet. Stub the missing name in the base worktree (an alias to the nearest existing class), rerun, and record the behavioural result. When the touched module is compiled (see Cython below) and the bug concerns compiled behaviour, repeat this check on a compiled build. Record which tests fail on the base and which pass. A test that passes on both doesn't prove the fix (T-1).
 - **Wider tests**: run the test packages of the **callers** found in step 3, and the whole package when the change touches shared machinery (`otBase`, `otConverters`, `otData`, `ttFont`, `sstruct`, `psCharStrings`, `cffLib`, `subset`, `varLib.models`, `feaLib.builder`). Run all of `Tests/` when there's time; it takes a few minutes. Compare any failures with the base.
 - **Optional-deps grep**: `grep -nE '^(import|from) (lxml|fs|brotli|brotlicffi|zopfli|unicodedata2|scipy|munkres|sympy|uharfbuzz|skia|pathops|freetype|matplotlib|reportlab|cairo|ufoLib2|ufo2ft|glyphsLib)' <touched Lib files>`. A top-level import of an extra in a module that core code imports is Blocking (C-9). CI runs the suite without extras (the `py-cov-noextra` step in each `test` job). To reproduce that locally, use a second venv with only `pytest`.
 - **Cython**: the compiled modules are listed as `Extension`s in `setup.py`: `cu2qu/cu2qu.py`, `qu2cu/qu2cu.py`, `misc/bezierTools.py`, `pens/momentsPen.py`, `varLib/iup.py`, `varLib/avar/_mapping.py`, `feaLib/lexer.py`. When the change touches one of them, check that its `@cython.locals` and `cython.declare` types still fit (an `int`-declared local can't hold `None`, a float or a large integer), and apply C-10. **Build and test compiled** whenever the issue or the PR's claim is about compiled behaviour (a segfault, a speed-up) or the change edits typed code:
@@ -126,7 +126,7 @@ Run what the environment allows. In the report, mark a check with nothing to che
   cd <worktree> && FONTTOOLS_WITH_CYTHON=1 "$SCRATCH/venv-cython/bin/python" setup.py build_ext --inplace
   PYTHONPATH=Lib "$SCRATCH/venv-cython/bin/python" -c 'from fontTools.misc.bezierTools import COMPILED; print(COMPILED)'
   ```
-  The built `.so` files shadow the `.py` files for every later run in that worktree, so check `COMPILED`, and delete the `.so` files by literal path before a pure-Python run. Otherwise mark the check `skipped (untyped code, no compiled-behaviour claim)`.
+  The built `.so` files shadow the `.py` files for every later run in that worktree, and they stop pytest from collecting the module's doctests. Build in a separate copy (`git -C "$SCRATCH/fonttools" archive <ref> | tar -x -C <empty dir>`), check `COMPILED`, and run only `Tests/` against it. Otherwise mark the check `skipped (untyped code, no compiled-behaviour claim)`.
 - **CI** (PR mode): `gh pr checks N -R fonttools/fonttools`, or `commits/<headSHA>/check-runs`. A red job is Blocking (P-7). The jobs and what they mean:
 
   | check-run                | covers                                                            |
@@ -175,14 +175,19 @@ A plausible fix that passes its own test is the normal case. The review earns it
 
   Note whether each input can come from a real font or source file. That sets the tier.
 - **Round trip**: compile → decompile → compile, and `ttx` dump → compile → dump, on a font from `Tests/**/data` that exercises the code. Compare the outputs of base and head. Any difference the PR doesn't intend is a finding. An intended one goes under **Needs a maintainer decision**.
-- **Consumer behaviour**: for layout, shaping or outline changes, check what a renderer would do. Shape with `uharfbuzz` (`hb.shape` on the base and head fonts), draw with a pen, and compare. Check that the subsetter and `ttx` accept the output.
+- **Consumer behaviour**: for layout, shaping or outline changes, check what a renderer would do. Shape with `uharfbuzz` (`hb.shape` on the base and head fonts), draw with a pen, and compare. Check that the subsetter and `ttx` accept the output. Don't stop at the issue's own example: build inputs that stress the interaction the change touches. For anything that merges, splits, reorders or compacts lookups or subtables, these are:
+  - pairs whose second value record is nonzero (`ValueFormat2` makes PairPos consume the second glyph, so it blocks the next pair: `pos a b <…>; pos b c -30;` shaped as `abc`);
+  - overlapping coverage and class definitions across rules;
+  - explicit `subtable;` breaks and extension lookups;
+  - the order in which lookups and subtables apply (the first match wins).
 - **Complexity**: look for loops that became quadratic, unbounded recursion, and allocations that grow with the input. An untrusted font can make the worst case the common case.
 
 How to run counterexamples:
-- Run them as small Python scripts against the head worktree, and against the base for comparison.
+- Run them as small Python scripts against the head worktree, and against the base for comparison. Select the worktree with `PYTHONPATH`, never together with `python -I` or `-E`, which ignore it and silently load the venv's installed fontTools. Have every script print `fontTools.__file__` (and `COMPILED` for compiled modules) first.
 - Give each case a timeout (`signal.alarm`, or `timeout 60`).
 - Run each case in its own subprocess when compiled code can segfault.
 - Print with `flush=True`, and don't pipe output through filters that hide progress.
+- When something runs in the background, wait on a sentinel file it writes when done, not on `pgrep -f <pattern>` (which matches the waiting command itself and never ends).
 - When measuring speed, interleave base and head rounds, report the minimum, and note the machine load. Differences under about 20% are noise on a shared machine.
 
 A counterexample that shows Blocking behaviour (see Tiers) is a Blocking finding. In the Evidence line, say which sub-checks don't apply to this change and why (a validation-only change needs no round trip), and what you tried when nothing failed.
